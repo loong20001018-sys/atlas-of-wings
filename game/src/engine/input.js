@@ -50,6 +50,7 @@ export class FlightInput {
     if (code === 'KeyP' || code === 'Escape') this.callbacks.onTogglePause?.();
     if (code === 'KeyH') this.callbacks.onToggleHelp?.();
     if (code === 'KeyR') this.callbacks.onRestart?.();
+    if (code === 'KeyB') this.callbacks.onCheckpointRetry?.();
     if (code === 'KeyM') {
       this.mouseYokeEnabled = !this.mouseYokeEnabled;
       this.callbacks.onMouseToggle?.(this.mouseYokeEnabled);

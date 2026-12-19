@@ -1,3 +1,4 @@
+import { evaluateWeatherForecast } from '../data/weather.js';
 import { buildBasis, clamp, headingDegrees, lerp, wrapAngle } from './math3d.js';
 
 /**
@@ -29,6 +30,7 @@ export function createFlightState(mission, aircraft) {
     stallWarning: false,
     terrainWarning: false,
     windWarning: false,
+    shearWarning: false,
     overGWarning: false,
     onGround: false,
     onWater: false,
@@ -40,6 +42,15 @@ export function createFlightState(mission, aircraft) {
     elevatorInput: 0,
     rudderInput: 0,
     time: 0,
+    // Trait & forecast live telemetry
+    boostTimer: 0,
+    waterSkimSeconds: 0,
+    peakSpeedKts: Math.round(s.speed || aircraft.flight.cruiseSpeed),
+    stallCount: 0,
+    overGCount: 0,
+    shearEventsSurvived: 0,
+    _wasInShear: false,
+    weatherForecast: null,
   };
 }
 
@@ -51,8 +62,23 @@ export function stepFlightPhysics(state, controls, aircraft, weather, terrain, d
   if (state.crashed || state.landed) return state;
 
   const f = aircraft.flight;
+  const traitFx = aircraft.trait?.effects || {};
   const clampedDt = Math.min(dt, 0.05);
   state.time += clampedDt;
+  if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - clampedDt);
+
+  // Evaluate deterministic weather forecast & active wind-shear front
+  const forecast = evaluateWeatherForecast(weather, state.time);
+  state.weatherForecast = forecast;
+  const shearMitigation = 1 - clamp(traitFx.shearResistance || 0, 0, 0.75);
+  const shearIntensity = forecast.intensity * shearMitigation;
+  state.shearWarning = forecast.status === 'ACTIVE' || (forecast.status === 'INCOMING' && forecast.countdownSec <= 6);
+  if (forecast.status === 'ACTIVE' && !state._wasInShear) {
+    state._wasInShear = true;
+  } else if (forecast.status !== 'ACTIVE' && state._wasInShear) {
+    state._wasInShear = false;
+    state.shearEventsSurvived += 1;
+  }
 
   // Throttle control
   state.throttle = clamp(state.throttle + controls.throttleDelta * clampedDt * 0.82, 0, 1);
@@ -62,39 +88,44 @@ export function stepFlightPhysics(state, controls, aircraft, weather, terrain, d
   state.elevatorInput = lerp(state.elevatorInput, controls.pitch, clamp(clampedDt * 9, 0, 1));
   state.rudderInput = lerp(state.rudderInput, controls.yaw, clamp(clampedDt * 8, 0, 1));
 
-  // Weather turbulence & gust oscillation (deterministic smooth waves)
+  // Weather turbulence, gusts, and active wind-shear roll/pitch disturbance (mitigated by aircraft trait)
   const t = state.time;
   const gustWave =
     Math.sin(t * 1.7 + state.x * 0.004) * 0.55 +
     Math.cos(t * 3.1 + state.z * 0.005) * 0.45;
-  const turbRoll = gustWave * weather.turbulence * 0.34 * (1.25 - f.stability * 0.5);
-  const turbPitch = Math.sin(t * 2.4 + state.z * 0.003) * weather.turbulence * 0.16;
+  const shearRollImpulse = Math.sin(t * 4.2 + 0.7) * shearIntensity * 0.55;
+  const shearPitchImpulse = Math.cos(t * 3.4) * shearIntensity * 0.24;
+  const turbRoll = (gustWave * weather.turbulence * 0.34 * (1.25 - f.stability * 0.5) + shearRollImpulse) * shearMitigation;
+  const turbPitch = (Math.sin(t * 2.4 + state.z * 0.003) * weather.turbulence * 0.16 + shearPitchImpulse) * shearMitigation;
 
   // Control authority scales gently with airspeed
   const speedAuth = clamp((state.speed - f.minSpeed * 0.5) / (f.cruiseSpeed - f.minSpeed * 0.5), 0.35, 1.25);
 
-  // Roll update with gentle self-leveling when hands off
+  // Roll update with trait-enhanced self-leveling when hands off
   const rollDelta = (state.aileronInput * f.rollRate * speedAuth + turbRoll) * clampedDt;
   state.roll = clamp(state.roll + rollDelta, -1.28, 1.28);
   if (Math.abs(controls.roll) < 0.05) {
-    state.roll = lerp(state.roll, 0, clampedDt * (0.45 + f.stability * 0.55));
+    const levelRate = (0.45 + f.stability * 0.55) * (traitFx.selfLevelBoost || 1);
+    state.roll = lerp(state.roll, 0, clampedDt * levelRate);
   }
 
   // Pitch update
   const pitchDelta = (state.elevatorInput * f.pitchRate * speedAuth + turbPitch) * clampedDt;
   state.pitch = clamp(state.pitch + pitchDelta, -0.78, 0.78);
   if (Math.abs(controls.pitch) < 0.05 && !state.stallWarning) {
-    state.pitch = lerp(state.pitch, 0.015, clampedDt * 0.45);
+    state.pitch = lerp(state.pitch, 0.015, clampedDt * 0.45 * (traitFx.selfLevelBoost || 1));
   }
 
-  // Coordinated bank-to-turn yaw + explicit rudder
-  const agilityTurn = ((aircraft.stats?.agility || 60) / 100) * 0.42;
+  // Coordinated bank-to-turn yaw + explicit rudder (boosted by aerobatic trait)
+  const agilityTurn = ((aircraft.stats?.agility || 60) / 100) * 0.42 * (traitFx.turnAuthorityBoost || 1);
   const bankTurnRate = Math.sin(state.roll) * (0.68 + agilityTurn) * clamp(110 / Math.max(state.speed, 60), 0.55, 1.35);
   state.yaw = wrapAngle(state.yaw + (bankTurnRate + state.rudderInput * f.yawRate) * clampedDt);
 
-  // Thrust, aerodynamic drag, and gravity pitch energy exchange
-  const targetMax = f.maxSpeed;
-  const thrust = state.throttle * f.thrustAccel;
+  // Thrust (with Jet High-Altitude Cruise & Racer Slipstream Gate Boost), drag, gravity
+  const highAltMult = traitFx.highAltThrustBoost && state.y > 183 ? traitFx.highAltThrustBoost : 1;
+  const boostBonus = state.boostTimer > 0 && traitFx.ringSpeedBoostKts ? traitFx.ringSpeedBoostKts : 0;
+  const targetMax = f.maxSpeed + boostBonus;
+  const thrust = state.throttle * f.thrustAccel * highAltMult + (boostBonus > 0 ? 18 : 0);
   const drag = f.dragCoeff * state.speed * state.speed * (1 + Math.abs(state.roll) * 0.14);
   const gravityAccel = -Math.sin(state.pitch) * 34.0;
   const airspeedAccel = thrust - drag + gravityAccel;
@@ -126,11 +157,15 @@ export function stepFlightPhysics(state, controls, aircraft, weather, terrain, d
   const bankSink = -Math.abs(Math.sin(state.roll)) * 3.2;
 
   const gustScale = 1 + gustWave * weather.gustStrength;
-  const windVx = weather.windX * 0.36 * gustScale;
-  const windVz = weather.windZ * 0.36 * gustScale;
+  const windVx = weather.windX * 0.36 * gustScale + forecast.shearVx * shearMitigation;
+  const windVz = weather.windZ * 0.36 * gustScale + forecast.shearVz * shearMitigation;
+  // Glider converts vertical wind-shear gusts into soaring updraft lift
+  const shearVy = traitFx.shearToLift
+    ? Math.abs(forecast.shearVy) * 0.85
+    : forecast.shearVy * shearMitigation;
 
   state.vx = basis.forward.x * worldSpeed + windVx;
-  state.vy = basis.forward.y * worldSpeed * f.climbPower + thermalVy + stallSink + bankSink;
+  state.vy = basis.forward.y * worldSpeed * f.climbPower + thermalVy + shearVy + stallSink + bankSink;
   state.vz = basis.forward.z * worldSpeed + windVz;
 
   state.x += state.vx * clampedDt;
@@ -152,23 +187,33 @@ export function stepFlightPhysics(state, controls, aircraft, weather, terrain, d
   // Telemetry & annunciators
   state.altitudeFt = Math.max(0, Math.round(state.y * 3.28084));
   state.speedKts = Math.round(state.speed);
+  if (state.speedKts > state.peakSpeedKts) state.peakSpeedKts = state.speedKts;
   state.headingDeg = Math.round(headingDegrees(state.yaw)) % 360;
   state.vsi = Math.round(state.vy * 196.85);
   state.gLoad = clamp(1 / Math.max(Math.cos(state.roll), 0.35) + state.elevatorInput * 0.75, 0.2, 5.5);
   state.terrainWarning = state.agl < 26 && state.vy < -3 && !terrain.isOnRunway(state.x, state.z, 24);
-  state.windWarning = Math.hypot(weather.windX, weather.windZ) >= 14;
+  state.windWarning = Math.hypot(weather.windX, weather.windZ) >= 14 || state.shearWarning;
+  const wasOverG = state.overGWarning;
   state.overGWarning = state.gLoad > 3.6;
+  if (state.overGWarning && !wasOverG) state.overGCount += 1;
+  if (isStalling && Math.floor(state.time * 2) !== Math.floor((state.time - clampedDt) * 2)) {
+    state.stallCount += 1;
+  }
+  if (isOverWater && state.agl < 65 && !terrain.map.waterStyle.emissive) {
+    state.waterSkimSeconds += clampedDt;
+  }
 
   // Propeller / jet spin phase
   state.propPhase += clampedDt * (24 + state.throttle * 48);
 
-  // Touchdown & crash evaluation
+  // Touchdown & crash evaluation (STOL trait widens safe margin & cuts rollout distance)
   const clearance = 3.2;
   if (state.y <= newSurfaceH + clearance) {
-    const onRunway = terrain.isOnRunway(state.x, state.z, 18);
+    const landingBoost = traitFx.landingMarginBoost || 1;
+    const onRunway = terrain.isOnRunway(state.x, state.z, 18 * landingBoost);
     const onSummit = terrain.isOnSummitPad(state.x, state.z);
-    const gentleAttitude = Math.abs(state.roll) < 0.38 && state.pitch > -0.32 && state.vy > -18;
-    const safeSpeed = state.speed <= f.cruiseSpeed * 1.18;
+    const gentleAttitude = Math.abs(state.roll) < 0.38 * landingBoost && state.pitch > -0.32 * landingBoost && state.vy > -18 * landingBoost;
+    const safeSpeed = state.speed <= f.cruiseSpeed * 1.18 * landingBoost;
 
     const canWaterLand = isOverWater && aircraft.waterCapable && !terrain.map.waterStyle.emissive;
 
@@ -178,11 +223,13 @@ export function stepFlightPhysics(state, controls, aircraft, weather, terrain, d
       state.roll = lerp(state.roll, 0, clampedDt * 8);
       state.onGround = !isOverWater;
       state.onWater = isOverWater;
-      // Rollout deceleration when throttle is reduced
-      if (state.throttle < 0.32) {
-        state.speed = Math.max(0, state.speed - clampedDt * 42);
+      // Rollout deceleration when throttle is reduced (STOL brakes faster)
+      const brakeRate = 42 * (traitFx.stolRolloutFactor || 1);
+      if (state.throttle < 0.34) {
+        state.speed = Math.max(0, state.speed - clampedDt * brakeRate);
       }
-      if (state.speed < 48 || (onSummit && state.speed < 72)) {
+      const stopThreshold = 48 * (traitFx.stolRolloutFactor || 1);
+      if (state.speed < stopThreshold || (onSummit && state.speed < 78 * (traitFx.stolRolloutFactor || 1))) {
         state.landed = true;
       }
     } else if (isOverWater && terrain.map.waterStyle.emissive) {
@@ -205,4 +252,48 @@ export function stepFlightPhysics(state, controls, aircraft, weather, terrain, d
 
   return state;
 }
+
+/**
+ * Restores an aircraft cleanly to a saved ring checkpoint (or mission start)
+ * after a crash, stall, or missed ring. Levels wings, clears warnings, and
+ * ensures safe terrain clearance facing the next gate.
+ */
+export function resetFlightToCheckpoint(state, checkpoint, aircraft, terrain) {
+  const f = aircraft.flight;
+  const surfH = terrain ? terrain.getSurfaceHeight(checkpoint.x, checkpoint.z) : 40;
+  const safeY = Math.max(checkpoint.y, surfH + 45);
+  const safeSpeed = clamp(checkpoint.speed || f.cruiseSpeed, f.stallSpeed + 18, f.maxSpeed * 0.92);
+  const yaw = checkpoint.heading || 0;
+
+  state.x = checkpoint.x;
+  state.y = safeY;
+  state.z = checkpoint.z;
+  state.yaw = yaw;
+  state.pitch = 0.015;
+  state.roll = 0;
+  state.speed = safeSpeed;
+  state.throttle = 0.72;
+  state.vx = Math.sin(yaw) * safeSpeed * 0.88;
+  state.vy = 0;
+  state.vz = Math.cos(yaw) * safeSpeed * 0.88;
+  state.vsi = 0;
+  state.agl = Math.max(0, safeY - surfH);
+  state.altitudeFt = Math.max(0, Math.round(safeY * 3.28084));
+  state.speedKts = Math.round(safeSpeed);
+  state.headingDeg = Math.round(headingDegrees(yaw)) % 360;
+  state.gLoad = 1.0;
+  state.stallWarning = false;
+  state.terrainWarning = false;
+  state.overGWarning = false;
+  state.onGround = false;
+  state.onWater = false;
+  state.landed = false;
+  state.crashed = false;
+  state.crashReason = '';
+  state.aileronInput = 0;
+  state.elevatorInput = 0;
+  state.rudderInput = 0;
+  return state;
+}
+
 

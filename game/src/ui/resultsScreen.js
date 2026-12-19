@@ -1,3 +1,4 @@
+import { ATLAS_STATS } from '../data/atlasStats.js';
 import { formatTimer } from '../render/hudRenderer.js';
 
 /**
@@ -19,13 +20,20 @@ export class ResultsScreen {
       : 'FLIGHT TERMINATED';
 
     const medalClass = (result.medal || 'NONE').toLowerCase();
+    const featsHtml =
+      result.newFeats && result.newFeats.length > 0
+        ? `<div class="results-feats">
+            <span class="feats-label">FEATS EARNED (${result.totalFeatsUnlocked ?? result.newFeats.length}/${result.totalFeatsAvailable ?? ATLAS_STATS.feats}):</span>
+            ${result.newFeats.map((f) => `<span class="feat-chip">★ ${f.name}</span>`).join('')}
+          </div>`
+        : '';
 
     this.container.innerHTML = `
       <div class="results-overlay">
         <div class="results-card ${result.success ? 'success' : 'failure'}">
           <div class="results-head">
             <div>
-              <div class="results-kicker">${result.mapName.toUpperCase()} · ${result.missionCategory.toUpperCase()}</div>
+              <div class="results-kicker">${result.mapName.toUpperCase()} · ${(result.contractName || result.missionCategory).toUpperCase()} CONTRACT</div>
               <h2 class="results-title">${titleText}</h2>
               <div class="results-mission">${result.missionTitle} · ${result.aircraftName} · ${result.weatherName}</div>
             </div>
@@ -47,15 +55,19 @@ export class ResultsScreen {
               <span class="mono">+${result.precisionScore.toLocaleString()}</span>
             </div>
             <div class="score-row">
-              <span>Flight Time (${formatTimer(result.elapsed)} · Gold ${result.goldTime}s)</span>
-              <span class="mono">+${result.timeBonus.toLocaleString()}</span>
+              <span>Contract Bonus (${result.contractName || result.missionCategory})</span>
+              <span class="mono">+${(result.contractBonus || 0).toLocaleString()}</span>
             </div>
             <div class="score-row">
-              <span>Touchdown / Landing Bonus</span>
-              <span class="mono">+${result.landingBonus.toLocaleString()}</span>
+              <span>Aircraft Trait (${result.traitName || 'Standard Airframe'})</span>
+              <span class="mono">+${(result.traitBonus || 0).toLocaleString()}</span>
             </div>
             <div class="score-row">
-              <span>Weather Difficulty Multiplier (${result.weatherName})</span>
+              <span>Flight Time (${formatTimer(result.elapsed)}${result.penaltySeconds ? ` incl. +${result.penaltySeconds}s chkpt` : ''} · Scaled Gold ${result.goldTime}s / Par ${result.parTime}s · ${result.speedClass || 'STD'} ×${(result.parScaleFactor || 1).toFixed(2)})${result.landingBonus ? ' + Touchdown' : ''}</span>
+              <span class="mono">+${(result.timeBonus + (result.landingBonus || 0)).toLocaleString()}</span>
+            </div>
+            <div class="score-row">
+              <span>Weather Multiplier (${result.weatherName})</span>
               <span class="mono">× ${result.weatherMultiplier.toFixed(2)}</span>
             </div>
             <div class="score-row total-row">
@@ -64,8 +76,10 @@ export class ResultsScreen {
             </div>
           </div>
 
+          ${featsHtml}
+
           <div class="results-actions">
-            <button class="btn-launch" id="btn-next-mission">NEXT MISSION ▶</button>
+            ${!result.success ? `<button class="btn-launch" id="btn-checkpoint-retry">CHECKPOINT RETRY [B] (+5s)</button>` : `<button class="btn-launch" id="btn-next-mission">NEXT MISSION ▶</button>`}
             <button class="btn-secondary" id="btn-retry-mission">FLY AGAIN [R]</button>
             <button class="btn-secondary" id="btn-results-logbook">LOGBOOK</button>
             <button class="btn-secondary" id="btn-results-menu">ATLAS MENU</button>
@@ -76,6 +90,9 @@ export class ResultsScreen {
 
     this.container.querySelector('#btn-next-mission')?.addEventListener('click', () => {
       this.callbacks.onNextMission?.();
+    });
+    this.container.querySelector('#btn-checkpoint-retry')?.addEventListener('click', () => {
+      this.callbacks.onCheckpointRetry?.();
     });
     this.container.querySelector('#btn-retry-mission')?.addEventListener('click', () => {
       this.callbacks.onRetry?.();

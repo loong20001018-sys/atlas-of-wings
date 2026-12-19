@@ -1,3 +1,4 @@
+import { FEATS } from '../data/feats.js';
 import { MAPS } from '../data/maps/index.js';
 import { MISSIONS } from '../data/missions/index.js';
 
@@ -17,6 +18,7 @@ const RANKS = [
 export class PilotCareer {
   constructor() {
     this.records = new Map();
+    this.unlockedFeats = new Set();
     this.logEntries = [];
     this.totalFlightSeconds = 0;
     this.totalRingsCleared = 0;
@@ -28,6 +30,7 @@ export class PilotCareer {
   /** Pre-populates clean initial flight atlas structure (starts fresh at 0 stars). */
   seedInitialHistory() {
     this.records.clear();
+    this.unlockedFeats.clear();
     this.logEntries = [];
   }
 
@@ -48,6 +51,9 @@ export class PilotCareer {
     this.records.set('neon-midnight-approach', {
       stars: 3, medal: 'GOLD', bestScore: 13600, bestTime: 47.9, aircraftId: 'trainer', weatherId: 'clear',
     });
+    ['first-wings', 'bullseye-ace', 'gold-standard', 'alpine-pioneer', 'canyon-carver', 'midnight-sentinel'].forEach((id) =>
+      this.unlockedFeats.add(id)
+    );
     this.totalFlightSeconds = 253.2;
     this.totalRingsCleared = 34;
     this.totalLandings = 2;
@@ -73,6 +79,18 @@ export class PilotCareer {
       };
       this.records.set(result.missionId, merged);
     }
+
+    // Evaluate all 18 Pilot Feats against this sortie + career state
+    const newlyUnlocked = [];
+    for (const feat of FEATS) {
+      if (!this.unlockedFeats.has(feat.id) && feat.check(result, this)) {
+        this.unlockedFeats.add(feat.id);
+        newlyUnlocked.push(feat);
+      }
+    }
+    result.newFeats = newlyUnlocked;
+    result.totalFeatsUnlocked = this.unlockedFeats.size;
+    result.totalFeatsAvailable = FEATS.length;
 
     this.logEntries.unshift({
       missionId: result.missionId,
@@ -123,6 +141,21 @@ export class PilotCareer {
       if (stars >= r.minStars) current = r;
     }
     return current;
+  }
+
+  getUnlockedFeatCount() {
+    return this.unlockedFeats.size;
+  }
+
+  getTotalFeatCount() {
+    return FEATS.length;
+  }
+
+  getFeatStatuses() {
+    return FEATS.map((f) => ({
+      ...f,
+      unlocked: this.unlockedFeats.has(f.id),
+    }));
   }
 
   getMapMastery() {

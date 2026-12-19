@@ -76,17 +76,18 @@ body {
 
 .content-counts-bar {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
+  gap: 6px;
+  padding: 5px 10px;
   border-radius: 8px;
   background: rgba(251, 191, 36, 0.16);
   border: 1px solid rgba(251, 191, 36, 0.55);
   color: #fde047;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
 }
 
 .content-counts-bar .sep {
@@ -418,10 +419,100 @@ body {
 
 #hangar-preview-canvas {
   width: 100%;
-  height: 118px;
+  height: 100px;
   border-radius: 8px;
   border: 1px solid rgba(56, 189, 248, 0.25);
   display: block;
+}
+
+.ac-trait-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(14, 34, 58, 0.9);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.trait-badge {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(52, 211, 153, 0.2);
+  border: 1px solid #34d399;
+  color: #6ee7b7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.trait-desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+
+.results-feats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.feats-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.feat-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(9, 19, 36, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.feats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.feat-badge-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.feat-badge-card.unlocked {
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fef08a;
+}
+
+.feat-badge-card.locked {
+  background: rgba(15, 29, 52, 0.6);
+  border: 1px solid rgba(71, 85, 105, 0.4);
+  color: #64748b;
+}
+
+.feat-tier {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  opacity: 0.85;
 }
 
 .ac-detail-head {

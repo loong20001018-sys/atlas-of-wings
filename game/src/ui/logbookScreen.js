@@ -17,6 +17,20 @@ export class LogbookScreen {
     const maxStars = career.getMaxStars();
     const medals = career.getMedalCounts();
     const mastery = career.getMapMastery();
+    const feats = career.getFeatStatuses();
+    const unlockedFeats = career.getUnlockedFeatCount();
+    const totalFeats = career.getTotalFeatCount();
+
+    const featsGridHtml = feats
+      .map(
+        (f) => `
+        <div class="feat-badge-card ${f.unlocked ? 'unlocked' : 'locked'}" title="${f.description}">
+          <span class="feat-title">${f.unlocked ? '★' : '☆'} ${f.name}</span>
+          <span class="feat-tier">${f.tier}</span>
+        </div>
+      `
+      )
+      .join('');
 
     const masteryHtml = mastery
       .map((m) => {
@@ -72,12 +86,12 @@ export class LogbookScreen {
               <div class="kpi-val cyan">ACE ${medals.ACE} · G ${medals.GOLD} · S ${medals.SILVER} · B ${medals.BRONZE}</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label">RINGS CLEARED</div>
-              <div class="kpi-val green">${career.totalRingsCleared}</div>
+              <div class="kpi-label">PILOT FEATS</div>
+              <div class="kpi-val green">${unlockedFeats} / ${totalFeats}</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label">FLIGHT TIME</div>
-              <div class="kpi-val">${formatTimer(career.totalFlightSeconds)}</div>
+              <div class="kpi-label">RINGS · FLIGHT TIME</div>
+              <div class="kpi-val">${career.totalRingsCleared} · ${formatTimer(career.totalFlightSeconds)}</div>
             </div>
           </div>
 
@@ -85,6 +99,8 @@ export class LogbookScreen {
             <div class="logbook-col">
               <h3>REGIONAL MASTERY (6 MAPS)</h3>
               <div class="mastery-list">${masteryHtml}</div>
+              <h3 style="margin-top:14px">PILOT FEATS (${unlockedFeats}/${totalFeats})</h3>
+              <div class="feats-grid">${featsGridHtml}</div>
             </div>
             <div class="logbook-col">
               <h3>RECENT FLIGHT SORTIES</h3>

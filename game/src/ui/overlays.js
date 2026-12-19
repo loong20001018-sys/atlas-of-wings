@@ -9,6 +9,7 @@ export function renderPauseOverlay(container, callbacks, muted) {
         <p class="modal-sub">Resume flight, adjust audio, or return to the World Atlas.</p>
         <div class="pause-actions">
           <button class="btn-launch" id="btn-resume">RESUME FLIGHT [P]</button>
+          <button class="btn-secondary" id="btn-pause-checkpoint">RETRY LAST RING CHECKPOINT [B] (+5s)</button>
           <button class="btn-secondary" id="btn-pause-restart">RESTART MISSION [R]</button>
           <button class="btn-secondary" id="btn-pause-help">CONTROLS & HELP [H]</button>
           <button class="btn-secondary" id="btn-pause-mute">${muted ? 'UNMUTE AUDIO' : 'MUTE AUDIO'}</button>
@@ -19,6 +20,7 @@ export function renderPauseOverlay(container, callbacks, muted) {
   `;
 
   container.querySelector('#btn-resume')?.addEventListener('click', () => callbacks.onResume?.());
+  container.querySelector('#btn-pause-checkpoint')?.addEventListener('click', () => callbacks.onCheckpointRetry?.());
   container.querySelector('#btn-pause-restart')?.addEventListener('click', () => callbacks.onRestart?.());
   container.querySelector('#btn-pause-help')?.addEventListener('click', () => callbacks.onHelp?.());
   container.querySelector('#btn-pause-mute')?.addEventListener('click', () => callbacks.onToggleMute?.());
@@ -51,6 +53,7 @@ export function renderHelpOverlay(container, callbacks) {
             <h3>AVIONICS & VIEWS</h3>
             <div class="key-row"><kbd>C</kbd><span>Toggle Chase View / Cockpit View</span></div>
             <div class="key-row"><kbd>P</kbd> or <kbd>Esc</kbd><span>Pause Flight</span></div>
+            <div class="key-row"><kbd>B</kbd><span>Checkpoint Retry — Return to Last Ring (+5s)</span></div>
             <div class="key-row"><kbd>R</kbd><span>Instant Mission Restart</span></div>
             <div class="key-row"><kbd>H</kbd><span>Open / Close Flight Controls Help</span></div>
           </div>

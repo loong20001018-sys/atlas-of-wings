@@ -381,7 +381,7 @@ function drawAnnunciatorPanel(ctx, x, y, w, h, flight) {
   const lamps = [
     { label: 'STALL', active: flight.stallWarning, onBg: '#dc2626', onText: '#ffffff' },
     { label: 'TERRAIN', active: flight.terrainWarning, onBg: '#ea580c', onText: '#ffffff' },
-    { label: 'X-WIND', active: flight.windWarning, onBg: '#d97706', onText: '#fef9c3' },
+    { label: flight.shearWarning ? 'SHEAR' : 'X-WIND', active: flight.windWarning || flight.shearWarning, onBg: flight.shearWarning ? '#ea580c' : '#d97706', onText: '#fef9c3' },
     { label: 'OVER-G', active: flight.overGWarning, onBg: '#e11d48', onText: '#ffffff' },
     { label: 'ENG OK', active: !flight.crashed, onBg: '#059669', onText: '#ecfdf5' },
   ];

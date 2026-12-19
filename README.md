@@ -2,7 +2,7 @@
 
 A data-driven 3D browser flight atlas built entirely with zero external assets, zero external libraries, and zero network requests.
 
-**Content Depth:** **6 MAPS • 24 MISSIONS • 8 AIRCRAFT • 5 WEATHERS**
+**Content Depth:** **6 MAPS • 24 MISSIONS • 136 RING GATES • 12 LANDING SITES • 8 AIRCRAFT • 6 CONTRACTS • 5 WEATHERS • 18 PILOT FEATS**
 
 ---
 
@@ -15,12 +15,13 @@ A data-driven 3D browser flight atlas built entirely with zero external assets, 
   4. **Neon Coast** — Midnight harbor bay, starlit sky, illuminated waterfront skyline towers, neon runway lights
   5. **Volcanic Caldera** — Jagged basalt rim, glowing molten magma lake, ash slopes, rimside gravel strip
   6. **Arctic Fjords** — Sheer glacier walls, shimmering aurora borealis sky, drifting icebergs, ice-pack runway
-- **24 Playable Missions** (4 per region) across **Ring Courses**, **Canyon Runs**, **Island Hops**, **Night Approaches**, and **Summit Landings**, each with terrain-safe 3D checkpoint gates, par/gold timers, and landing objectives.
-- **8 Distinct Aircraft** in a live 3D Hangar with readable stat bars (`SPEED`, `AGILITY`, `STALL SAFETY`, `CLIMB`) and tailored 3D airframe silhouettes, physics, and synthesized WebAudio engines:
-  - **Skylark T-14** (Trainer), **Kodiak STOL** (Bush Plane), **Albatross W-8** (Seaplane, water-landing capable), **Zephyr S-22** (Glider with thermal lift), **Valkyrie Bi-2** (Stunt Biplane), **Peregrine F-9** (Jet with twin afterburners), **Atlas C-400** (Twin-Prop Cargo Hauler), **Corsair R-1** (Pylon Racer).
-- **5 Atmospheric Weather Presets** affecting crosswind drift, turbulence gusts, visibility fog, sky tint, cloud density, and score multipliers: **Clear Skies**, **Crosswind**, **Storm Gusts**, **Coastal Fog**, **Golden Dusk**.
-- **Full Illuminated Cockpit & Avionics**: 5 backlit round gauges (Airspeed, Artificial Horizon, Altimeter, Heading Compass with next-ring bug, RPM/VSI), warning annunciator lamps (`STALL`, `TERRAIN`, `X-WIND`, `OVER-G`, `ENG OK`), large high-contrast `ALT / SPD / HDG` HUD, next-ring directional arrow, and heading-up tactical radar minimap.
-- **Career Progression & Pilot Logbook**: In-memory stars (up to 72), medals (`BRONZE`, `SILVER`, `GOLD`, `ACE`), pilot ranks, regional mastery bars, and flight sortie log.
+- **24 Playable Missions & 136 Ring Gates across 6 Contract Kinds** (4 missions per region, 4 per contract kind):
+  - **Precision Landing**, **Storm Runner**, **Night Owl**, **Cargo Haul**, **Photo Recon**, and **Speed Sprint**, each with terrain-safe 3D checkpoint gates, **speed-class & weather-scaled Par/Gold grading**, one-key **Checkpoint Retry (`[B]`, +5s penalty)** after a crash/stall/missed ring, and contract-specific bonus scoring across **12 Landing Sites** (6 runways + 6 summit pads).
+- **8 Distinct Aircraft with Special Traits** in a live 3D Hangar with readable stat bars (`SPEED`, `AGILITY`, `STALL SAFETY`, `CLIMB`), tailored 3D airframe silhouettes, physics, and synthesized WebAudio engines:
+  - **Skylark T-14** (Trainer — *Auto-Trim Stability*), **Kodiak STOL** (Bush Plane — *STOL Short Landing*), **Albatross W-8** (Seaplane — *Amphibious Water Hull*), **Zephyr S-22** (Glider — *Thermal Wave Soarer*), **Valkyrie Bi-2** (Stunt Biplane — *Aerobatic Ring Mastery*), **Peregrine F-9** (Jet — *High-Altitude Mach Cruise*), **Atlas C-400** (Cargo Hauler — *Heavy Weather Stabilizer*), **Corsair R-1** (Racer — *Slipstream Gate Boost*).
+- **5 Atmospheric Weather Presets + Live Weather Forecast & Wind-Shear System**: **Clear Skies**, **Crosswind**, **Storm Gusts**, **Coastal Fog**, and **Golden Dusk**. Each preset schedules incoming gust/wind-shear fronts with direction, strength, and countdown displayed on the HUD and cockpit `SHEAR` lamp, applying real lateral/vertical aerodynamic impulses mitigated by aircraft traits.
+- **Full Illuminated Cockpit & Avionics**: 5 backlit round gauges (Airspeed, Artificial Horizon, Altimeter, Heading Compass with next-ring bug, RPM/VSI), warning annunciator lamps (`STALL`, `TERRAIN`, `X-WIND`/`SHEAR`, `OVER-G`, `ENG OK`), large high-contrast `ALT / SPD / HDG` HUD, live weather forecast vector card, next-ring directional arrow, and heading-up tactical radar minimap.
+- **Career Progression, 18 Pilot Feats & Pilot Logbook**: In-memory stars (up to 72), medals (`BRONZE`, `SILVER`, `GOLD`, `ACE`), **18 unlockable Pilot Feats** evaluated automatically on every mission, pilot ranks, regional mastery bars, and flight sortie log.
 - **Procedural WebAudio Soundscape**: Aircraft-specific prop/twin-prop/jet/glider engine synthesis, speed-reactive wind rush, ring-pass chimes, stall warning horn, and completion fanfare (starts on user gesture).
 
 ---
@@ -36,6 +37,7 @@ A data-driven 3D browser flight atlas built entirely with zero external assets, 
 | `Mouse Drag` or `M` | Mouse Yoke Steering (hold left mouse button or press `M` to toggle) |
 | `C` | Toggle Chase View / Cockpit View |
 | `P` or `Esc` | Pause Flight |
+| `B` | Checkpoint Retry — Return to Last Ring (+5s time penalty) |
 | `R` | Instant Mission Restart |
 | `H` | Toggle Controls & Help Overlay |
 
@@ -66,8 +68,11 @@ Open `game/index.html` with query parameters to render frozen, deterministic sce
         ├── main.js                         # App bootstrap, loop & state machine
         ├── shots.js                        # Deterministic ?shot= frozen scenes
         ├── data/
-        │   ├── aircraft.js                 # 8 aircraft flight models, stats & liveries
-        │   ├── weather.js                  # 5 weather presets (wind, gusts, fog, tint)
+        │   ├── atlasStats.js               # Dynamic content dimension counter
+        │   ├── aircraft.js                 # 8 aircraft flight models, special traits & liveries
+        │   ├── contracts.js                # 6 flight contract kinds & scoring rules
+        │   ├── feats.js                    # 18 pilot feats & achievement predicates
+        │   ├── weather.js                  # 5 weather presets & wind-shear forecast model
         │   ├── maps/
         │   │   ├── index.js                # Map registry (6 maps)
         │   │   ├── alpineLakes.js          # Map 01: Alpine Lakes

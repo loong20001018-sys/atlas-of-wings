@@ -1,7 +1,9 @@
 import { getAircraftById } from './data/aircraft.js';
+import { ATLAS_STATS } from './data/atlasStats.js';
+import { FEATS } from './data/feats.js';
 import { getMapById } from './data/maps/index.js';
 import { getMissionById } from './data/missions/index.js';
-import { getWeatherById } from './data/weather.js';
+import { evaluateWeatherForecast, getWeatherById } from './data/weather.js';
 import { FlightCamera } from './engine/camera.js';
 import { createFlightState } from './engine/flightPhysics.js';
 import { headingDegrees } from './engine/math3d.js';
@@ -56,6 +58,10 @@ export function buildShotScene(shotName) {
     flight.vsi = 220;
     flight.gLoad = 1.65;
     flight.propPhase = 1.4;
+    flight.time = 19.5; // Active wind-shear window in Golden Dusk (17..25s)
+    flight.weatherForecast = evaluateWeatherForecast(weather, flight.time);
+    flight.shearWarning = true;
+    flight.windWarning = true;
     flight.altitudeFt = Math.round(flight.y * 3.28084);
     flight.speedKts = Math.round(flight.speed);
     flight.headingDeg = Math.round(headingDegrees(flight.yaw));
@@ -116,6 +122,9 @@ export function buildShotScene(shotName) {
   flight.vsi = 180;
   flight.gLoad = 1.35;
   flight.propPhase = 0.85;
+  flight.time = 18.0; // Incoming valley breeze forecast (T-9s)
+  flight.weatherForecast = evaluateWeatherForecast(weather, flight.time);
+  flight.boostTimer = 2.4; // Showcase Corsair R-1 Slipstream Gate Boost trait
   flight.altitudeFt = Math.round(flight.y * 3.28084);
   flight.speedKts = Math.round(flight.speed);
   flight.headingDeg = Math.round(headingDegrees(flight.yaw));
@@ -146,15 +155,26 @@ export function buildShotScene(shotName) {
           missionId: mission.id,
           missionTitle: mission.title,
           missionCategory: mission.category,
+          contractKind: 'photo-recon',
+          contractName: 'Photo Recon',
+          contractBonus: 1350,
           mapId: map.id,
           mapName: map.name,
           aircraftId: aircraft.id,
           aircraftName: aircraft.name,
+          traitName: aircraft.trait?.name || 'Auto-Trim Stability',
+          traitBonus: 1110,
           weatherId: 'crosswind',
           weatherName: 'Crosswind',
           elapsed: 44.6,
-          parTime: mission.parTime,
-          goldTime: mission.goldTime,
+          parTime: 73,
+          goldTime: 52,
+          baseParTime: mission.parTime,
+          baseGoldTime: mission.goldTime,
+          parScaleFactor: 1.08,
+          speedClass: aircraft.speedClass || 'STANDARD',
+          checkpointRetries: 0,
+          penaltySeconds: 0,
           ringsCleared: 8,
           totalRings: 8,
           perfectRings: 5,
@@ -163,9 +183,12 @@ export function buildShotScene(shotName) {
           timeBonus: 2720,
           landingBonus: 0,
           weatherMultiplier: 1.15,
-          totalScore: 15893,
+          totalScore: 18722,
           stars: 3,
           medal: 'GOLD',
+          newFeats: [FEATS[1], FEATS[2], FEATS[4]],
+          totalFeatsUnlocked: 6,
+          totalFeatsAvailable: ATLAS_STATS.feats,
         }
       : null;
 

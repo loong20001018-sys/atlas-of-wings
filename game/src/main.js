@@ -75,6 +75,7 @@ class AtlasOfWingsApp {
         this.startMission(next.id, next.recommendedAircraft, next.defaultWeather);
       },
       onRetry: () => this.startMission(this.mission.id, this.aircraft.id, this.weather.id),
+      onCheckpointRetry: () => this.retryFromCheckpoint(),
       onOpenLogbook: () => this.openLogbook('results'),
       onReturnMenu: () => this.openMenu(),
     });
@@ -96,6 +97,11 @@ class AtlasOfWingsApp {
       onRestart: () => {
         if (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'results') {
           this.startMission(this.mission.id, this.aircraft.id, this.weather.id);
+        }
+      },
+      onCheckpointRetry: () => {
+        if (this.mode === 'playing' || this.mode === 'paused' || (this.mode === 'results' && !this.lastResult?.success)) {
+          this.retryFromCheckpoint();
         }
       },
       onUserGesture: () => this.audio.unlock(),
@@ -240,6 +246,7 @@ class AtlasOfWingsApp {
       this.uiRoot,
       {
         onResume: () => this.resumeFlight(),
+        onCheckpointRetry: () => this.retryFromCheckpoint(),
         onRestart: () => this.startMission(this.mission.id, this.aircraft.id, this.weather.id),
         onHelp: () => this.toggleHelp(true),
         onToggleMute: () => {
@@ -250,6 +257,18 @@ class AtlasOfWingsApp {
       },
       this.audio.muted
     );
+  }
+
+  retryFromCheckpoint() {
+    if (!this.missionRunner || !this.flight) return;
+    if (this.missionRunner.retryCheckpoint(this.flight)) {
+      this.camera.snapToFlight(this.flight);
+      this.lastResult = null;
+      this.helpOpen = false;
+      this.mode = 'playing';
+      this.uiRoot.innerHTML = '';
+      this.audio.unlock();
+    }
   }
 
   resumeFlight() {
