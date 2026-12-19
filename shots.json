@@ -1,0 +1,33 @@
+{
+  "entry": "game/index.html",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "shots": [
+    {
+      "name": "cover",
+      "file": "screenshots/cover.png",
+      "query": "?shot=cover",
+      "description": "Alpine Lakes cover flight scene with jagged snow peaks, turquoise glacier lake, lakeside runway on shore, glowing golden ring ahead, detailed Corsair R-1 aircraft centre-frame, lit cockpit dashboard, and large ALT/SPD/HDG HUD with Atlas of Wings banner."
+    },
+    {
+      "name": "course",
+      "file": "screenshots/course.png",
+      "query": "?shot=course",
+      "description": "Desert Canyon redrock gorge run mid-flight in the Peregrine F-9 jet at golden dusk, banking toward a glowing canyon checkpoint ring with lit gauges, HUD, and tactical radar minimap."
+    },
+    {
+      "name": "menu",
+      "file": "screenshots/menu.png",
+      "query": "?shot=menu",
+      "description": "Atlas of Wings mission & hangar select menu displaying 6 MAPS - 24 MISSIONS - 8 AIRCRAFT - 5 WEATHERS, 6 biome map cards, mission list, weather presets, 3D aircraft preview, and readable stat bars."
+    },
+    {
+      "name": "results",
+      "file": "screenshots/results.png",
+      "query": "?shot=results",
+      "description": "Course Complete results card with 3 stars, Gold Medal, and full score breakdown overlaid cleanly over the live Alpine Lakes flight scene."
+    }
+  ]
+}
